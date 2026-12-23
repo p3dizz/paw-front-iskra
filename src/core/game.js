@@ -5,6 +5,7 @@ import {botInput} from './ai.js'
 import {Vehicle} from './vehicles.js'
 import {setup,onKill,dropFlags,goal,updateRules} from './rules.js'
 import {scenarios} from './scenarios.js'
+import {gadget,updateBombs,impact} from './destruction.js'
 
 export class Fighter extends Walker {
   constructor(space,id,spawn,team,name,weapon=2,style={}){
@@ -21,16 +22,18 @@ export class Game {
     this.loot=data.loot.map(p=>({p:vec(p),gun:clip(p.weapon),timer:0,base:true}))
     this.mode=opt.mode||'tdm';this.score=[0,0];this.seconds=600;this.limit=50;this.ended=false
     this.cars=data.vehicles.map(p=>new Vehicle(this,p));this.space.step()
+    this.broken=new Set();this.durability=new Map();this.bombs=[]
     setup(this)
   }
   add(team,name,weapon,style,spawn){
     const sp=this.data.spawns[team],id=this.seq++
     const a=new Fighter(this.space,id,spawn||sp[Math.floor(id/2)%sp.length],team,name,weapon,style)
+    if(this.mode==='ffa'&&!spawn){const p=this.data.nodes[(id*131+43)%this.data.nodes.length];if(p)a.reset(p)}
     this.actors.push(a);return a
   }
   remove(a){dropFlags(this,a);a.ride?.exit();a.dispose();this.actors.splice(this.actors.indexOf(a),1)}
   goal(a){return goal(this,a)}
-  impact(c,a,n){if(c.car)c.car.hurt(this,a,n)}
+  impact(c,a,n){impact(this,c,a,n)}
   nearby(a){return this.nearest(a,this.cars,4.15)}
   bot(team){
     const id=this.seq,names=['Скок','Риф','Шип','Ампер','Капля','Гром','Мох','Лоск','Яр','Фокс','Кварц','Рокот','Блеск','Жук','Пик','Байт']
@@ -85,6 +88,7 @@ export class Game {
   actions(a,i){
     const bag=a.bag
     for(const key of i.actions||[]){
+      if(key==='KeyF'||key==='KeyQ'||key==='KeyC')gadget(this,a,key)
       if(/^Digit[1-7]$/.test(key)){const id=(+key.at(-1)-1)*2;bag.select(bag.id===id||!bag.slots[id]?id+1:id)}
       if(key==='next'||key==='prev')bag.cycle(key==='next'?1:-1)
       if(key==='KeyR'&&bag.reload())this.event('reload',a)
@@ -109,7 +113,7 @@ export class Game {
       for(const k of ['hit','hurt','flash','noise','melee'])a[k]=Math.max(0,a[k]-dt*({hit:4,hurt:2,flash:9}[k]||1))
       if(a.dead){
         if(a.eliminated){a.dead=Math.max(.1,a.dead-dt);continue}
-        if((a.dead-=dt)<=0){const sp=this.data.spawns[a.team];a.reset(sp[Math.floor(Math.random()*sp.length)]);a.equip();this.event('respawn',a)}
+        if((a.dead-=dt)<=0){const sp=this.mode==='ffa'&&this.data.nodes.length?this.data.nodes:this.data.spawns[a.team];a.reset(sp[Math.floor(Math.random()*sp.length)]);a.equip();a.ai=null;this.event('respawn',a)}
         continue
       }
       const i=a.bot?botInput(this,a):inputs.get(a.id)||{}
@@ -121,9 +125,10 @@ export class Game {
       if(a.ride){a.ride.step(this,i);continue}
       a.bag.tick();this.actions(a,i);a.move(i);a.aim=!!i.aim
       if(a.jumped)this.event('jump',a)
+      if(i.hands)i.origin=a.arms[1].pos
       if(i.fire)this.fire(a,i)
     }
-    this.space.step()
+    updateBombs(this);this.space.step()
     updateRules(this);scenarios(this)
   }
   dispose(){this.space.dispose()}

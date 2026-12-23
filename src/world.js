@@ -30,11 +30,21 @@ export class WorldView {
       o.scale.set(7+k,2.1+2.4*Math.abs(Math.sin(j)),7);o.updateMatrix();clouds.setMatrixAt(j,o.matrix)
     }
     scene.add(clouds)
+    this.rain=new T.InstancedMesh(new T.BoxGeometry(.018,.42,.018),new T.MeshBasicMaterial({color:0xb0d6e5,transparent:true,opacity:.58}),quality==='low'?310:760)
+    this.rain.frustumCulled=false;this.rain.visible=false;scene.add(this.rain)
   }
   update(time,camera,hour=10,weather='clear'){
     this.map.update(time,camera)
     const angle=(hour-6)*Math.PI/12,sun=this.sun,sky=this.sky,uniforms=sky.material.uniforms,day=clamp(Math.sin(angle)*1.42+.2,0,1)
     const dust=weather==='sand',mist=weather==='fog',rain=weather==='rain'
+    this.rain.visible=rain||dust
+    if(this.rain.visible){
+      const mesh=this.rain,o=new T.Object3D();mesh.position.copy(camera.position);mesh.material.color.set(dust?0xe9a74e:0xb0d6e5)
+      o.rotation.z=dust?1.48:.18;o.scale.set(dust?2:1,dust?.42:1,1)
+      for(let j=0;j<mesh.count;j++){
+        o.position.set(((j*13.54+time*(dust?17:1.45))%30)-15,12-((time*(dust?1.3:16)+j*5.891)%20),(j*3.895)%30-15);o.updateMatrix();mesh.setMatrixAt(j,o.matrix)
+      }mesh.instanceMatrix.needsUpdate=true
+    }
     uniforms.daylight.value=day;uniforms.sun.value.set(Math.cos(angle),Math.max(.21,Math.sin(angle)),.38).normalize()
     uniforms.horizon.value.set(0x1f3555).lerp(new T.Color(dust?0xf6b451:rain?0x9eb8cd:mist?0xd3e0e2:0xfff4da),day)
     uniforms.zenith.value.set(0x0c1532).lerp(new T.Color(dust?0xbc7740:rain||mist?0x607e9e:0x218de7),day)
@@ -45,7 +55,7 @@ export class WorldView {
     sun.color.set(0xff914f).lerp(new T.Color(0xfff0d1),day)
   }
   dispose(){
-    this.map.dispose();for(const m of [this.sky,this.clouds]){m.geometry.dispose();m.material.dispose();m.dispose?.();m.removeFromParent()}
+    this.map.dispose();for(const m of [this.sky,this.clouds,this.rain]){m.geometry.dispose();m.material.dispose();m.dispose?.();m.removeFromParent()}
     this.sun.shadow.dispose();this.scene.remove(this.hemi,this.sun,this.sun.target)
   }
 }

@@ -29,7 +29,7 @@ export function goal(g,a){
     const own=g.flags[a.team],enemy=g.flags[1-a.team]
     if(enemy.carrier===a.id)return own.base
     if(own.carrier!=null||own.drop)return own.p
-    if(a.id%5===0)return own.base
+    if(a.id%5===0&&g.actors.length>=5)return own.base
     return enemy.p
   }
   if(g.mode==='battle'&&g.points.length){

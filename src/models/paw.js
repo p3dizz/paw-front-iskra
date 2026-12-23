@@ -11,6 +11,10 @@ export function createPaw(team,s={}){
   root.scale.set(width,height,width)
   egg(body,cloth,0,.702,0,.432,.555,.364);egg(body,skin,0,1.04,-.022,.35,.316,.31)
   egg(body,ink,0,.54,0,.447,.11,.384);box(body,0xc5af72,0,.548,-.386,.158,.105,.03)
+  if(s.uniform)for(let j=0;j<22;j++){
+    const angle=j*2.4,x=Math.sin(angle),z=Math.cos(angle),cam=[0,0x405b42,0x1c314c,0xb4d6d2][s.uniform]
+    const patch=box(body,cam,x*.398,.59+(j%4)*.1,z*.336,.105,.068,.062);patch.rotation.y=angle;patch.rotation.z=j%2?.28:-.46
+  }
   if(s.armor){
     const vest=[0,rubber,0x585b4e,0x34435a][s.armor]
     egg(body,vest,0,.899,0,.441,.339,.39)

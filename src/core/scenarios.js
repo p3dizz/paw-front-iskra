@@ -14,7 +14,7 @@ export function scenarios(g){
         target.dummy=true;g.target=target
       }
     }else if(g.phase===1){
-      g.task='02 / 03   ПКМ • прицел, ЛКМ • огонь по алому, R • магазин'
+      g.task='02 / 03   Посмотрите вдоль крыши • ПКМ прицел, ЛКМ огонь, R магазин'
       g.guide=g.target.p.clone();g.guide.y+=2.25
       if(g.target.dead){g.phase++;g.event('flag',me)}
     }else{

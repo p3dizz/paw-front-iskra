@@ -2,7 +2,7 @@ import * as T from 'three'
 import {weapons} from './core/weapons.js'
 import {vec} from './core/motion.js'
 import {createHand,createWeapon} from './models/guns.js'
-import {disposeModel} from './models/shapes.js'
+import {disposeModel,bake,group,box,barrel} from './models/shapes.js'
 
 export class Effects {
   constructor(scene){
@@ -38,6 +38,9 @@ export class ViewGun {
     this.root=new T.Group();camera.add(this.root);this.recoil=0;this.aim=0
     this.hands=[-1,1].map(side=>{const g=createHand(side,0);this.root.add(g);g.scale.setScalar(.75);return g})
     this.flash=new T.Mesh(new T.OctahedronGeometry(.075),new T.MeshBasicMaterial({color:0xffd775}));this.flash.visible=false
+    const blade=this.blade=group(this.root)
+    barrel(blade,0x182e41,0,0,0,.032,.23);box(blade,0xf78c23,0,0,-.1,.04,.18,.027)
+    box(blade,0xe6edd9,0,0,-.305,.02,.084,.38);box(blade,0x477086,0,.03,-.305,.023,.027,.38);bake(blade)
   }
   update(a,dt,time,visible){
     this.root.visible=visible;if(!visible)return
@@ -49,7 +52,10 @@ export class ViewGun {
     this.recoil*=Math.exp(-dt*18);this.aim+=((a.aim?1:0)-this.aim)*(1-Math.exp(-dt*18))
     const bob=Math.min(1,a.v.length()*.14)*(1-this.aim),r=Math.sin(Math.PI*a.bag.progress),s=1-this.aim
     this.root.position.set(.225*s+.011*Math.sin(time*10)*bob,-.192*s-([5,10,11].includes(k)?.276:.181)*this.aim-.09*r+.012*Math.cos(time*18)*bob,-.41+this.recoil*.45+.027*r)
-    this.root.rotation.set(.044*s+this.recoil+.22*r,.087*s+.3*r,-.037*s+.74*r)
+    const swing=Math.sin(Math.PI*a.melee/.52)
+    this.blade.visible=!!a.blade&&a.melee>0;this.gun.visible=!this.blade.visible;this.hands[0].visible=!this.blade.visible
+    this.root.position.z-=swing*.24;this.root.position.x-=swing*.12
+    this.root.rotation.set(.044*s+this.recoil+.22*r,.087*s+.3*r+swing*.43,-.037*s+.74*r-swing*.69)
     this.gun.userData.mag.position.y=-.062-.155*r;this.hands[0].position.y=-.06-.152*r
     this.flash.visible=a.flash>.55;this.flash.rotation.z=time*72;this.flash.scale.set(1,1,2.25)
   }

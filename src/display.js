@@ -31,9 +31,10 @@ export class Display {
       this.light=new T.PointLight(0xffb043,13,6);this.light.position.set(2,2,-1);stage.add(this.light)
     }else{
       this.actors=new Actors(this.scene);this.fx=new Effects(this.scene);this.view=new ViewGun(this.camera);this.markers=[]
+      this.broken=new Set();this.flash=new T.PointLight(0xff9940,0,11);this.scene.add(this.flash);this.lastDust=0
     }
   }
-  refresh(){this.world.dispose();this.world=new WorldView(this.scene,this.world.data,quality(this.settings))}
+  refresh(){this.world.dispose();this.world=new WorldView(this.scene,this.world.data,quality(this.settings));this.broken?.clear()}
   showcase(t,page){
     const c=this.camera,s=this.settings,armory=page==='armory',id=JSON.stringify([s.style,s.weapon,armory]);const scale=innerWidth/innerHeight
     if(id!==this.look){
@@ -53,7 +54,19 @@ export class Display {
   }
   draw(g,a,alpha,elapsed,xr){
     const c=this.camera,v=a.ride,s=this.settings,view=this.view
-    this.actors.update(g,a,alpha);this.fx.update(elapsed)
+    this.actors.update(g,a,alpha);this.flash.intensity*=Math.exp(-12*elapsed)
+    for(const j of g.broken)if(!this.broken.has(j)){this.broken.add(j);this.world.map.destroy(j);g.space.boxes[j].setEnabled(false)}
+    for(const b of g.bombs)this.fx.spawn(b.p,0xe54d26,.045,.205,null,null,0)
+    for(const actor of g.actors)if(actor.rope)this.fx.spawn(actor.arms[0].pos,0xffba42,.025,.026,null,actor.rope,0)
+    if(g.time-this.lastDust>.065){
+      this.lastDust=g.time
+      for(const car of g.cars){
+        if(car.timer)continue
+        if(Math.abs(car.speed)>4&&car.p.y<.2)this.fx.spawn(car.p,0xd1b486,.62,.35,new T.Vector3(0,1.7,0),null,1.8)
+        if(car.hp<car.spec.hp*.5)this.fx.spawn(car.center(),0x343b40,1.61,.61,new T.Vector3(Math.random()-.5,2.5,Math.random()-.5),null,.7)
+      }
+    }
+    this.fx.update(elapsed)
     const scope=a.aim&&[10,11].includes(a.bag.id)&&!v&&!xr
     view.update(a,elapsed,g.time,!xr&&!a.dead&&!v&&!scope)
     if(!xr){

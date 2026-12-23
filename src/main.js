@@ -14,7 +14,7 @@ import {Connection} from './network.js'
 
 const settings={quality:'auto',sens:1,fov:78,volume:.6,fps:0,vignette:true,snap:30,style:{body:1,uniform:0,helmet:1,mask:1,armor:1,pack:1,skin:0},weapon:2,xp:0,nick:'Хват'}
 try{Object.assign(settings,JSON.parse(localStorage.getItem('pawfront-v1')))}catch{}
-const canvas=document.querySelector('#view'),r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+const canvas=document.querySelector('#view'),r=new T.WebGLRenderer({canvas,antialias:quality(settings)!=='low',powerPreference:'high-performance'})
 const audio=createAudio(),input=new Input(canvas,settings),check=import.meta.env.DEV&&location.search.includes('check')
 audio.volume(settings.volume);input.enabled=false
 let g,a,display,ui,manual=false,code='',xr,net,finished=false,acc=0,clock=0,then=performance.now(),lastDraw=0,lastHud=0,prevQ=quality(settings)
@@ -87,7 +87,8 @@ function event(e){
     fx.shot(e,mine&&!xr?.active&&kind==='shot'?view.muzzle():null);if(kind==='shot'&&!e.first)return
     if(mine&&!xr?.active&&kind==='shot'){view.recoil+=weapons[e.index].kick;input.pitch=clamp(input.pitch+weapons[e.index].kick*.32,-1.48,1.48)}
   }
-  if(kind==='blast'){fx.burst(e.p,45,0xff7527,9,.8);fx.burst(e.p,28,0xffd34d,6,.67)}
+  if(kind==='blast'){fx.burst(e.p,45,0xff7527,9,.8);fx.burst(e.p,28,0xffd34d,6,.67);display.flash.position.copy(e.p);display.flash.intensity=88;for(let k=0;k<20;k++)fx.spawn(e.p,0x584e44,1.7,.62,new T.Vector3(Math.random()*4-2,2+Math.random()*3,Math.random()*4-2),null,.7)}
+  if(kind==='debris'){fx.burst(e.p,22,e.color,6,.72);return}
   if(kind==='hit'){fx.burst(e.p,7,0xff6b34);if(e.target===a.id)audio.play('hurt');if(!mine)return}
   const rel=e.p?vec(e.p).sub(a.p):new T.Vector3(),gain=mine?1:Math.min(.55,5/(1+rel.length()))
   audio.play(kind,e.index,gain,mine?0:clamp(rel.applyAxisAngle(new T.Vector3(0,1,0),-a.yaw).x*.066,-1,1))
@@ -124,6 +125,7 @@ r.setAnimationLoop((t,frame)=>{
   const elapsed=Math.min(.15,Math.max(0,(t-then)/1000));then=t;clock+=elapsed
   if(xr?.active)xr.update(elapsed,frame)
   if(g&&(ui.page==='game'||net)&&!finished){acc+=elapsed;while(acc>=dt){tick();acc-=dt}}
-  if(settings.fps&&!xr?.active&&t-lastDraw<1000/settings.fps-.6)return
+  const limit=g?settings.fps:Math.min(30,settings.fps||30)
+  if(limit&&!xr?.active&&t-lastDraw<1000/limit-.6)return
   draw(acc/dt,Math.min(.16,(t-lastDraw)/1000));lastDraw=t
 })

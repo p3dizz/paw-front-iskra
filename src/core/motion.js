@@ -49,11 +49,17 @@ export class Walker {
     const travel=target.clone().sub(a.pos)
     const contact=travel.lengthSq()>.00001 && this.space.sweep(a.pos,travel)
     if(contact)target.copy(a.pos).addScaledVector(travel,Math.max(0,contact.time_of_impact-.004))
-    if(!plant || (!hit&&!contact) || a.anchor?.distanceTo(target)>.95||a.anchor?.distanceTo(this.center())>params.reach+.22)a.anchor=null
+    const shoulder=this.p.clone();shoulder.y+=1.16
+    if(!plant || (!hit&&!contact) || a.anchor?.distanceTo(target)>.95||a.anchor?.distanceTo(shoulder)>params.reach)a.anchor=null
     const initial=plant&&(hit||contact)&&!a.anchor
     if(initial)a.anchor=target.clone()
     const delta=a.offset.clone().sub(offset);a.offset.copy(offset)
-    a.pos.copy(a.anchor||target);a.c.setTranslation(a.pos)
+    a.pos.copy(a.anchor||target)
+    if(a.pos.distanceTo(shoulder)>params.reach){
+      const pull=a.pos.clone().sub(shoulder).setLength(params.reach),stop=this.space.sweep(shoulder,pull)
+      a.pos.copy(shoulder).addScaledVector(pull,stop?Math.max(0,stop.time_of_impact-.003):1)
+    }
+    a.c.setTranslation(a.pos)
     return a.anchor?(initial?new V():delta):null
   }
   move(i={}){
@@ -98,7 +104,7 @@ export class Walker {
       else if(this.buffer>0&&this.coyote>0){v.y=cfg.jump;this.coyote=this.buffer=0;this.jumped=true}
     }
     if(!wall&&!(vr&&grips))v.y-=cfg.gravity*dt
-    if(this.rope){const dir=this.rope.clone().sub(this.center());if(dir.length()<1.8||!i.hook)this.rope=null;else v.addScaledVector(dir.normalize(),55*dt)}
+    if(this.rope){const dir=this.rope.clone().sub(this.center());if(dir.length()<1.8||!i.hook)this.rope=null;else v.lerp(dir.normalize().multiplyScalar(cfg.cap),.31)}
     v.clampLength(0,cfg.cap)
     const ctrl=space.controller
     ctrl.computeColliderMovement(this.body,v.clone().multiplyScalar(dt),undefined,solid)

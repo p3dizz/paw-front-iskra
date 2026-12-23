@@ -19,6 +19,7 @@ export function createUI(root,api){
   const panel=$('panel'),level=()=>1+Math.floor(s.xp/500)
   function notify(text){const n=$('notice');n.textContent=text;n.hidden=false;clearTimeout(notice);notice=setTimeout(()=>n.hidden=true,3200)}
   function screen(name){
+    if(name==='home'||name==='results')$('notice').hidden=true
     page=name;root.dataset.page=name;root.className=name==='game'?'playing':['home','title','armory','character'].includes(name)?'showcase':'overlay'
     const nav=`<header>${button('back',icon('back')+' Назад')}<b>PAW <em>FRONT</em></b></header>`
     const box=(title,html)=>`${nav}<section class="sheet"><h2>${title}</h2>${html}</section>`
@@ -85,7 +86,7 @@ export function createUI(root,api){
     if(k==='prev'||k==='next')return selectGun(s.weapon+(k==='prev'?-1:1))
     if(k==='back'){
       if(page==='pause'||page==='tools')return api.resume()
-      if(page==='results')return api.leave()
+      if(page==='results'||page==='multi')return api.leave()
       return screen(page==='settings'?back:'home')
     }
     if(k==='settings')back=page;screen(k)
