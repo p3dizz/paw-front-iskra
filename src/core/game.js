@@ -1,6 +1,7 @@
 import {Vector3 as V,Ray,Sphere} from 'three'
 import {dt,Walker,Space,forward,vec,clamp} from './motion.js'
 import {Loadout,clip,weapons} from './weapons.js'
+import {botInput} from './ai.js'
 
 export class Fighter extends Walker {
   constructor(space,id,spawn,team,name,weapon=2,style={}){
@@ -23,6 +24,11 @@ export class Game {
     this.actors.push(a);return a
   }
   remove(a){a.dispose();this.actors.splice(this.actors.indexOf(a),1)}
+  bot(team){
+    const id=this.seq,names=['Скок','Риф','Шип','Ампер','Капля','Гром','Мох','Лоск','Яр','Фокс','Кварц','Рокот','Блеск','Жук','Пик','Байт']
+    const a=this.add(team,names[id%16],(id*5+2)%14,{body:id%4,helmet:1+id%3,mask:id%4,armor:1+id%3,pack:id%3,uniform:id%4})
+    a.bot=true;return a
+  }
   event(kind,a,extra={}){this.events.push({kind,id:a?.id,p:a?.p.clone(),...extra})}
   hostile(a,b){return a!==b&&(this.mode==='ffa'||a.team!==b.team)}
   damage(a,b,n){
@@ -94,7 +100,7 @@ export class Game {
         if((a.dead-=dt)<=0){const sp=this.data.spawns[a.team];a.reset(sp[Math.floor(Math.random()*sp.length)]);a.equip();this.event('respawn',a)}
         continue
       }
-      const i=inputs.get(a.id)||{}
+      const i=a.bot?botInput(this,a):inputs.get(a.id)||{}
       a.bag.tick();this.actions(a,i);a.move(i);a.aim=!!i.aim
       if(a.jumped)this.event('jump',a)
       if(i.fire)this.fire(a,i)

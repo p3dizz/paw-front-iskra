@@ -9,7 +9,7 @@ page.on('console',m=>{if(m.type()==='error')errors.push(m.text());if(m.type()!==
 const shot=name=>page.screenshot({path:`shots/${name}.jpg`,quality:85,timeout:15000})
 const step=n=>page.evaluate(n=>{paw.step(n);return paw.player.p.toArray()},n)
 try {
-  await page.goto('http://localhost:5173/',{waitUntil:'domcontentloaded'})
+  await page.goto('http://localhost:5173/?check',{waitUntil:'domcontentloaded'})
   await page.waitForFunction(()=>window.paw!==undefined,null,{timeout:20000})
   await step(10);await shot('arena')
   for(const [x,h,n] of [[0,4,116],[-9,8,155],[9,6,134]]){
@@ -26,5 +26,8 @@ try {
   assert.equal(await page.evaluate(()=>paw.player.bag.gun.ammo),32)
   await page.keyboard.press('6');await step(15);await shot('rifle')
   assert.equal(await page.evaluate(()=>paw.player.bag.id),10)
+  await page.evaluate(()=>{for(let i=1;i<8;i++)paw.game.bot(i%2);paw.game.actors[1].reset({x:1,y:0,z:-2})})
+  await step(12);await shot('bots');await step(360)
+  const score=await page.evaluate(()=>paw.game.score);console.log('score',score);assert.ok(score[0]+score[1]>0)
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

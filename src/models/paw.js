@@ -1,0 +1,88 @@
+import * as T from 'three'
+import {box,egg,cyl,barrel,bake,group} from './shapes.js'
+import {createHand} from './guns.js'
+
+const ink=0x112435,rubber=0x253844,cream=0xffefba,orange=0xff7721
+export function createPaw(team,s={}){
+  const root=group(),body=group(root),head=group(body,0,1.412,-.085)
+  const cloth=(team?[0x9e3937,0xd75a38,0x7c282d,0xcc5556]:[0x225874,0x316864,0x254269,0x368ba1])[s.uniform||0]
+  const sign=team?0xff513c:0x42e0ff,skin=[0x14b7a7,0x48dfba,0x0bb1c7,0x40c7a2][s.skin||0]
+  const [width,height]=[[.85,.96],[1,1],[1.19,1.04],[.91,1.09]][s.body??1]
+  root.scale.set(width,height,width)
+  egg(body,cloth,0,.702,0,.432,.555,.364);egg(body,skin,0,1.04,-.022,.35,.316,.31)
+  egg(body,ink,0,.54,0,.447,.11,.384);box(body,0xc5af72,0,.548,-.386,.158,.105,.03)
+  if(s.armor){
+    const vest=[0,rubber,0x585b4e,0x34435a][s.armor]
+    egg(body,vest,0,.899,0,.441,.339,.39)
+    for(const x of [-.25,.25]){box(body,vest,x,1.04,-.21,.112,.395,.172).rotation.x=.32;box(body,cream,x,1.1,-.282,.089,.067,.041)}
+    for(let j=-2;j<3;j++){const z=-.395+.023*j*j;box(body,cloth,j*.138,.753,z,.122,.189,.071);box(body,ink,j*.138,.797,z-.037,.121,.043,.021)}
+    for(let j=0;j<s.armor;j++)box(body,sign,0,1.031-.045*j,-.386,.29,.025,.023)
+  }
+  if(s.pack){
+    box(body,rubber,0,.854,.398,.59,.61,.28);box(body,cloth,0,.9,.538,.51,.423,.096)
+    for(const x of [-.2,.2])box(body,ink,x,.89,.551,.051,.53,.11)
+    for(let j=0;j<s.pack;j++)barrel(body,orange,(j-1)*.16,1.18,.431,.066,.245)
+    cyl(body,ink,.224,1.364,.437,.015,.47,.015)
+  }
+  // Wide turquoise cheeks, dark domino patches and amber eyes.
+  egg(head,skin,0,0,0,.42,.372,.372);egg(head,0x46d3b6,0,-.119,-.164,.361,.221,.272)
+  for(const side of [-1,1]){
+    egg(head,skin,side*.38,.004,.017,.09,.135,.094)
+    egg(head,ink,side*.15,.036,-.319,.148,.153,.088)
+    egg(head,0xffac27,side*.15,.038,-.366,.105,.111,.054)
+    egg(head,0x102337,side*.146,.043,-.391,.069,.085,.04)
+    egg(head,0xffffff,side*.15-.026,.083,-.424,.024,.027,.012)
+    box(head,ink,side*.159,.152,-.363,.241,.039,.066).rotation.z=side*.21
+    egg(head,0x157670,side*.038,-.083,-.426,.019,.026,.01)
+    for(let j=0;j<3;j++)egg(head,0x148d80,side*(.234+j*.039),-.095+j*.031,-.364+j*.026,.019,.017,.012)
+  }
+  if(s.helmet){
+    const c=[0,cloth,0x606749,ink][s.helmet]
+    egg(head,c,0,.213,.026,.456,.245,.419);cyl(head,rubber,0,.206,.012,.448,.083,.432)
+    egg(head,c,0,.184,-.159,.441,.049,.349)
+    for(const side of [-1,1]){box(head,rubber,side*.407,.033,.043,.106,.226,.226);box(head,sign,side*.463,.056,.043,.012,.058,.173)}
+    box(head,ink,0,.294,-.36,.19,.151,.055)
+    box(head,sign,0,.298,-.391,.082,.082,.015).rotation.z=team?Math.PI/4:0
+    if(s.helmet===3)barrel(head,orange,0,.301,-.429,.057,.104)
+  }
+  for(let j=0;j<4;j++){
+    const y=(s.helmet?.407:.321)+.04*Math.sin(j)
+    egg(head,j===0?0xff9b23:orange,0,y,j*.113-.112,.052,.114-.012*j,.084).rotation.x=.31
+  }
+  if(s.mask){
+    const m=[0,ink,0x375968,0xe6d8b7][s.mask]
+    egg(head,m,0,-.169,-.32,.283,.16,.165)
+    for(let j=-2;j<=2;j++)box(head,rubber,j*.043,-.157,-.48+.004*j*j,.019,.096,.019)
+    for(const x of [-.207,.207]){barrel(head,ink,x,-.164,-.388,.079,.105);barrel(head,s.mask===1?orange:sign,x,-.164,-.448,.062,.025);barrel(head,rubber,x,-.164,-.462,.043,.012)}
+  }else{egg(head,ink,0,-.174,-.413,.122,.033,.018);egg(head,cream,.055,-.179,-.429,.026,.028,.012)}
+  bake(head);bake(body)
+  const arms=[-1,1].map(side=>{
+    const foot=group(body,side*.205,.274,0);egg(foot,cloth,0,-.057,0,.149,.172,.155);egg(foot,ink,0,-.164,-.049,.174,.112,.22);bake(foot)
+    const shoulder=group(body,side*.392,1.013,0)
+    egg(shoulder,cloth,0,0,0,.234,.231,.216);egg(shoulder,sign,side*.006,.026,0,.24,.078,.227)
+    box(shoulder,cream,0,.034,-.224,.083,.083,.021).rotation.z=team?Math.PI/4:0;bake(shoulder)
+    const arm=group(body);egg(arm,skin,0,0,-.47,.15,.15,.61);barrel(arm,cloth,0,0,-.17,.166,.325);barrel(arm,rubber,0,0,-.39,.152,.113);bake(arm)
+    const hand=createHand(side,team);hand.scale.setScalar(1.55);body.add(hand)
+    return {side,foot,shoulder,arm,hand}
+  })
+  root.userData.socket=group(body)
+  root.userData.pose=({time=0,speed=0,air=false,climb=false,fire=0,reload=0,hit=0,dead=0,pitch=0,hands,ready=true}={})=>{
+    const run=Math.min(1,speed*.18),phase=time*(climb?14:12),r=Math.sin(Math.PI*reload)
+    body.position.y=.014*Math.sin(time*3)+.046*Math.abs(Math.sin(phase))*run+(air?.044:0)
+    body.rotation.x=-run*.16+hit*.18+Math.min(1,dead*3)*1.47;body.rotation.z=hit*.08
+    head.rotation.x=pitch*.55+.035*Math.sin(time*2);head.rotation.y=.044*Math.sin(time*1.4)
+    for(let j=0;j<2;j++){
+      const {side,arm,hand,foot,shoulder}=arms[j],swing=Math.sin(phase)*side
+      foot.rotation.x=air?-.81:swing*run*.68
+      if(hands)hand.position.copy(hands[j])
+      else if(ready&&!climb){
+        hand.position.set(j?.32:-.074,j?.869:.847,j?-.51:-.735);hand.position.y+=pitch*.26-r*.19;hand.position.z+=fire*.069
+      }else hand.position.set(side*.541,climb?1.1+.46*swing:.367+.224*run*swing,climb?-.54:-.22+.44*run*swing)
+      arm.position.copy(shoulder.position);arm.scale.z=arm.position.distanceTo(hand.position)
+      arm.quaternion.setFromUnitVectors(new T.Vector3(0,0,-1),hand.position.clone().sub(arm.position).normalize())
+      hand.rotation.x=climb?.74:ready?.1:-.85
+    }
+    const socket=root.userData.socket;socket.position.copy(arms[1].hand.position);socket.position.y+=.096;socket.rotation.set(pitch+.34*r+fire*.13,.51+.18*r,-r*.65,'YXZ')
+  }
+  root.userData.pose();return root
+}
