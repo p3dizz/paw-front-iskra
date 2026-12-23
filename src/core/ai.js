@@ -41,7 +41,7 @@ export function botInput(g,a){
   const target=mind.target&&!mind.target.dead?mind.target:null
   let goal=g.goal?.(a)||g.data.bases[1-a.team]
   if(!target&&mind.heard>t)goal=mind.sound
-  if(target){
+  if(target&&!(g.mode==='ctf'&&(g.flags[1-a.team].carrier===a.id||a.id%3===1&&a.p.distanceTo(target.p)>9))){
     const dir=target.center().sub(eye),d=dir.length();dir.y+=.19
     goal=target.p
     if(!infected&&(a.bag.timer||a.hp<37)&&t>mind.cover){

@@ -1,53 +1,114 @@
 import * as T from 'three'
-import {initPhysics,dt} from './core/motion.js'
 import {Game} from './core/game.js'
-import {Effects,ViewGun} from './fx.js'
-import {createAudio} from './ui/audio.js'
-import {arena,arenaView} from './arena.js'
-import {Input} from './input.js'
-import {Actors} from './actors.js'
-import {WorldView,radar} from './world.js'
+import {initPhysics,dt,forward,clamp,vec} from './core/motion.js'
+import {vehicles,Vehicle} from './core/vehicles.js'
+import {weapons,clip} from './core/weapons.js'
 import {layout} from './map/layout.js'
-import {vehicleHint} from './core/vehicles.js'
-import {forward} from './core/motion.js'
-const canvas=document.querySelector('#view'),renderer=new T.WebGLRenderer({canvas,antialias:true})
-const scene=new T.Scene(), camera=new T.PerspectiveCamera(78,1,.035,500)
-scene.background=new T.Color(0x83cef6);scene.add(new T.HemisphereLight(0xfff4e4,0x9bc3df,2))
-const sun=new T.DirectionalLight(0xffefcc,2);sun.position.set(-5,12,7);scene.add(sun)
-function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
-addEventListener('resize',resize);resize()
-const input=new Input(canvas,{sens:1})
-const check=location.search.includes('check'),data=check?arena():layout(location.search.includes('cove')?'cove':'front')
-let world
-if(check)arenaView(scene,data)
-else{scene.clear();renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;world=new WorldView(scene,data,'medium')}
-const audio=createAudio(),fx=new Effects(scene),view=new ViewGun(camera);scene.add(camera)
-addEventListener('pointerdown',audio.unlock)
-const ui=document.querySelector('#ui');ui.style='position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font:bold 24px Arial;text-shadow:0 1px 4px #112'
-await initPhysics()
-const game=new Game(data),player=game.add(0,'Хват')
-const actors=new Actors(scene)
-if(!location.search.includes('check'))for(let j=1;j<=7;j++)game.bot(j%2)
+import {arena} from './arena.js'
+import {Display,resize,hudState,paintHud,quality} from './display.js'
+import {Input} from './input.js'
+import {createAudio} from './ui/audio.js'
+import {createUI} from './ui/index.js'
+
+const settings={quality:'auto',sens:1,fov:78,volume:.6,fps:0,vignette:true,snap:30,style:{body:1,uniform:0,helmet:1,mask:1,armor:1,pack:1,skin:0},weapon:2,xp:0,nick:'Хват'}
+try{Object.assign(settings,JSON.parse(localStorage.getItem('pawfront-v1')))}catch{}
+const canvas=document.querySelector('#view'),r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+const audio=createAudio(),input=new Input(canvas,settings),check=import.meta.env.DEV&&location.search.includes('check')
+audio.volume(settings.volume);input.enabled=false
+let g,a,display,ui,manual=false,code='',xr,net,finished=false,acc=0,clock=0,then=performance.now(),lastDraw=0,lastHud=0,prevQ=quality(settings)
+const maps=new Map(),frozen=import.meta.env.DEV&&location.search.includes('manual')
+function data(id){if(!maps.has(id))maps.set(id,id==='arena'?arena():layout(id));return maps.get(id)}
+function scale(){resize(r,display.camera,settings)}
+function save(){
+  localStorage.setItem('pawfront-v1',JSON.stringify(settings));audio.volume(settings.volume)
+  if(quality(settings)!==prevQ){prevQ=quality(settings);display.refresh();scale()}
+}
+function menu(){display=new Display(data('front'),settings,true);scale();ui.screen('home');input.enabled=false}
+function leave(){
+  if(xr?.active)xr.stop();net?.close();net=null;code='';audio.stop();input.clear();document.exitPointerLock()
+  g?.dispose();g=null;a=null;manual=frozen;display?.dispose();menu()
+}
+function resume(){
+  input.clear();input.enabled=true;ui.screen('game');lastHud=-1;acc=0
+  if(!manual&&!xr?.active)input.lock()
+}
+function pause(page='pause'){
+  if(!g||finished)return
+  input.clear();input.enabled=false;ui.screen(page);document.exitPointerLock();audio.stop()
+}
+function start(opt,online=false){
+  display?.dispose();g?.dispose();finished=false;manual=frozen||!!opt.manual
+  const map=data(opt.map);g=new Game(map,opt);g.weapons=weapons
+  a=g.add(0,settings.nick,settings.weapon,{...settings.style})
+  if(!online){
+    const n=['training','waves'].includes(opt.mode)?0:Math.max(opt.mode==='sandbox'||check?0:1,opt.bots??7)
+    for(let j=1;j<=n;j++)g.bot(opt.mode==='infection'?+(j===1):j%2)
+  }
+  display=new Display(map,settings);scale();input.yaw=a.yaw;input.pitch=0;resume()
+  paintHud(ui,hudState(g,a,code),g,a)
+}
+function spawn(k,val){
+  if(!g||g.mode!=='sandbox')return
+  if(k==='vehicle'){
+    const p=a.p.clone().addScaledVector(forward(a.yaw),6)
+    if(Math.max(Math.abs(p.x),Math.abs(p.z))>g.data.radius-5||g.space.ray(a.eyes(),forward(a.yaw),9))return ui.notify('Нужно 9 м свободного места впереди')
+    g.cars.push(new Vehicle(g,{...p,type:val,yaw:a.yaw}));ui.notify('Техника поставлена')
+  }
+  if(k==='weapon'){a.bag.take(clip(val));audio.play('pickup');ui.notify(weapons[val].name)}
+  if(k==='bot'){if(g.actors.length>24)return ui.notify('Достигнут предел ботов');g.bot(val);ui.notify('Бот на базе')}
+  if(k==='hour')g.hour=val
+  if(k==='weather')g.weather=val
+}
+async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{ui.notify('Полный экран недоступен')}}
+ui=createUI(document.querySelector('#ui'),{settings,weapons,vehicles,start,spawn,resume,leave,save,click(){audio.play('click')},fullscreen,exit(){if(document.fullscreenElement)document.exitFullscreen()},enterVR(){xr?.start()},connect:opt=>connect(opt)})
+input.pause=()=>{if(ui.page==='game')pause();else if(!['home','title'].includes(ui.page))ui.action('back')}
+addEventListener('keydown',e=>{if(e.code==='KeyB'&&!e.repeat&&g?.mode==='sandbox'){if(ui.page==='game')pause('tools');else if(ui.page==='tools')resume()}})
+addEventListener('pointerdown',audio.unlock);addEventListener('resize',scale)
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&ui.page==='game'&&!manual&&!xr?.active&&document.querySelector('#debug').hidden)pause()})
+function event(e){
+  const mine=e.id===a.id,kind=e.kind,fx=display.fx,view=display.view
+  if(kind==='respawn'&&mine){input.yaw=a.yaw;input.pitch=0}
+  if(kind==='shot'||kind==='vehicle'){
+    fx.shot(e,mine&&!xr?.active&&kind==='shot'?view.muzzle():null);if(kind==='shot'&&!e.first)return
+    if(mine&&!xr?.active&&kind==='shot'){view.recoil+=weapons[e.index].kick;input.pitch=clamp(input.pitch+weapons[e.index].kick*.32,-1.48,1.48)}
+  }
+  if(kind==='blast'){fx.burst(e.p,45,0xff7527,9,.8);fx.burst(e.p,28,0xffd34d,6,.67)}
+  if(kind==='hit'){fx.burst(e.p,7,0xff6b34);if(e.target===a.id)audio.play('hurt');if(!mine)return}
+  const rel=e.p?vec(e.p).sub(a.p):new T.Vector3(),gain=mine?1:Math.min(.55,5/(1+rel.length()))
+  audio.play(kind,e.index,gain,mine?0:clamp(rel.applyAxisAngle(new T.Vector3(0,1,0),-a.yaw).x*.066,-1,1))
+}
 function tick(){
-  game.tick(new Map([[player.id,input.read()]]))
-  for(const e of game.events.splice(0)){
-    if(e.kind==='vehicle')fx.shot(e)
-    if(e.kind==='blast')fx.burst(e.p,40,0xff7722,9,.8)
-    if(e.kind==='shot'){fx.shot(e,e.id===player.id?view.muzzle():null);if(!e.first)continue;if(e.id===player.id){view.recoil+=player.bag.spec.kick;input.pitch+=player.bag.spec.kick*.33}}
-    audio.play(e.kind,e.index)
+  const i=input.enabled?(xr?.active?xr.input():input.read()):{}
+  if(net)net.input(i);else g.tick(new Map([[a.id,i]]))
+  for(const e of g.events.splice(0))event(e)
+  if(a.grounded&&a.v.length()>3&&!a.ride&&Math.floor(g.time*3.5)!==Math.floor((g.time-dt)*3.5))audio.play('step',0,.33)
+  if(g.ended&&!finished){
+    finished=true;input.enabled=false;document.exitPointerLock();audio.stop()
+    const xp=g.mode==='sandbox'?0:a.kills*30+Math.round(a.score*.12)+50
+    settings.xp+=xp;save();const state=hudState(g,a,code,xp);ui.hud(state);ui.screen('results');audio.play(state.won?'win':'lose')
   }
 }
-let acc=0,last=performance.now(),manual=false
-function draw(alpha){
-  actors.update(game,player,alpha)
-  camera.position.lerpVectors(player.prev,player.p,alpha);camera.position.y+=1.48
-  camera.rotation.set(player.pitch+view.recoil*.19,player.yaw,view.recoil*.045,'YXZ')
-  if(player.ride){camera.position.addScaledVector(forward(player.yaw,player.pitch),-8);camera.position.y+=2.3}
-  view.update(player,dt,game.time,!player.ride);fx.update(dt);camera.fov=78-view.aim*27;camera.updateProjectionMatrix()
-  ui.innerHTML=`${player.hit?'×':'·'}<div style="position:absolute;top:20px">${game.score.join(' : ')} · ${Math.ceil(game.seconds)}</div><div style="position:absolute;bottom:30px;left:32px">${player.hp} HP</div><div style="position:absolute;bottom:30px;right:36px">${player.bag.spec.name} &nbsp; ${player.bag.gun.ammo} / ${player.bag.gun.reserve}</div>`
-  if(world){world.update(game.time,camera,10+game.time/60);ui.insertAdjacentHTML('beforeend','<canvas id="radar" width="320" height="320" style="position:absolute;top:15px;left:15px;width:130px;border-radius:50%"></canvas>');radar(document.querySelector('#radar'),game,player)}
-  if(player.ride||game.nearby(player))ui.insertAdjacentHTML('beforeend',`<small style="position:absolute;bottom:74px">${player.ride?vehicleHint(player.ride):'E · Войти'}</small>`)
-  renderer.render(scene,camera)
+function draw(alpha,elapsed){
+  if(!g)display.showcase(clock,ui.page)
+  else{
+    if(net)net.sample(elapsed)
+    display.draw(g,a,alpha,elapsed,xr?.active)
+    if(clock-lastHud>=1/30||manual||xr?.active){const state=hudState(g,a,code);paintHud(ui,state,g,a);xr?.hud(state);lastHud=clock}
+    if(input.enabled)audio.engine(a.ride?.type,a.ride?.speed)
+  }
+  r.render(display.scene,display.camera)
 }
-renderer.setAnimationLoop(t=>{if(manual)return;acc+=Math.min(.15,(t-last)/1000);last=t;while(acc>=dt){tick();acc-=dt}draw(acc/dt)})
-if(import.meta.env.DEV)window.paw={player,input,game,step(n){manual=true;while(n--)tick();draw(1)}}
+await initPhysics();menu()
+if(import.meta.env.DEV){
+  if(frozen){manual=true;draw(1,dt)}
+  window.paw={get player(){return a},get game(){return g},get display(){return display},ui,input,start,spawn,step(n){manual=true;while(n--){tick();if(n>0&&n%5===0)display.fx.update(dt*5)}draw(1,dt)},resume(){manual=false}}
+  if(check||['?front','?cove'].includes(location.search))start({mode:'tdm',map:check?'arena':location.search.slice(1),bots:check?0:7,manual:true})
+}
+r.setAnimationLoop(t=>{
+  if(manual)return
+  const elapsed=Math.min(.15,Math.max(0,(t-then)/1000));then=t;clock+=elapsed
+  if(xr?.active)xr.update(elapsed)
+  if(g&&(ui.page==='game'||net)&&!finished){acc+=elapsed;while(acc>=dt){tick();acc-=dt}}
+  if(settings.fps&&!xr?.active&&t-lastDraw<1000/settings.fps-.6)return
+  draw(acc/dt,Math.min(.16,(t-lastDraw)/1000));lastDraw=t
+})
