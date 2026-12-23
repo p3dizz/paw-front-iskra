@@ -6,6 +6,8 @@ import {createAudio} from './ui/audio.js'
 import {arena,arenaView} from './arena.js'
 import {Input} from './input.js'
 import {Actors} from './actors.js'
+import {WorldView,radar} from './world.js'
+import {layout} from './map/layout.js'
 const canvas=document.querySelector('#view'),renderer=new T.WebGLRenderer({canvas,antialias:true})
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(78,1,.035,500)
 scene.background=new T.Color(0x83cef6);scene.add(new T.HemisphereLight(0xfff4e4,0x9bc3df,2))
@@ -13,7 +15,10 @@ const sun=new T.DirectionalLight(0xffefcc,2);sun.position.set(-5,12,7);scene.add
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize()
 const input=new Input(canvas,{sens:1})
-const data=arena();arenaView(scene,data)
+const check=location.search.includes('check'),data=check?arena():layout(location.search.includes('cove')?'cove':'front')
+let world
+if(check)arenaView(scene,data)
+else{scene.clear();renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;world=new WorldView(scene,data,'medium')}
 const audio=createAudio(),fx=new Effects(scene),view=new ViewGun(camera);scene.add(camera)
 addEventListener('pointerdown',audio.unlock)
 const ui=document.querySelector('#ui');ui.style='position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font:bold 24px Arial;text-shadow:0 1px 4px #112'
@@ -35,6 +40,7 @@ function draw(alpha){
   camera.rotation.set(player.pitch+view.recoil*.19,player.yaw,view.recoil*.045,'YXZ')
   view.update(player,dt,game.time,true);fx.update(dt);camera.fov=78-view.aim*27;camera.updateProjectionMatrix()
   ui.innerHTML=`${player.hit?'×':'·'}<div style="position:absolute;top:20px">${game.score.join(' : ')} · ${Math.ceil(game.seconds)}</div><div style="position:absolute;bottom:30px;left:32px">${player.hp} HP</div><div style="position:absolute;bottom:30px;right:36px">${player.bag.spec.name} &nbsp; ${player.bag.gun.ammo} / ${player.bag.gun.reserve}</div>`
+  if(world){world.update(game.time,camera,10+game.time/60);ui.insertAdjacentHTML('beforeend','<canvas id="radar" width="320" height="320" style="position:absolute;top:15px;left:15px;width:130px;border-radius:50%"></canvas>');radar(document.querySelector('#radar'),game,player)}
   renderer.render(scene,camera)
 }
 renderer.setAnimationLoop(t=>{if(manual)return;acc+=Math.min(.15,(t-last)/1000);last=t;while(acc>=dt){tick();acc-=dt}draw(acc/dt)})
