@@ -1,9 +1,15 @@
 import {createPaw} from './models/paw.js'
 import {createWeapon} from './models/guns.js'
 import {disposeModel} from './models/shapes.js'
+import {createVehicle} from './models/vehicles.js'
 export class Actors {
-  constructor(scene){this.scene=scene;this.models=new Map();this.drops=new Map()}
+  constructor(scene){this.scene=scene;this.models=new Map();this.drops=new Map();this.cars=new Map()}
   update(game,local,alpha){
+    for(const v of game.cars){
+      let m=this.cars.get(v);if(!m){m=createVehicle(v.type);this.cars.set(v,m);this.scene.add(m)}
+      m.visible=!v.timer;m.position.lerpVectors(v.prev,v.p,alpha);m.rotation.y=v.yaw
+      m.userData.drive({time:game.time,speed:v.speed,yaw:v.aim-v.yaw,pitch:v.pitch,fire:v.flash})
+    }
     for(const [a,m] of this.models)if(!game.actors.includes(a)||m.team!==a.team){disposeModel(m);this.models.delete(a)}
     for(const a of game.actors){
       if(a===local)continue
@@ -19,5 +25,5 @@ export class Actors {
     for(const [l,o] of this.drops)if(!game.loot.includes(l)){disposeModel(o);this.drops.delete(l)}
     for(const l of game.loot){let o=this.drops.get(l);if(!o){o=createWeapon(l.gun.id);this.drops.set(l,o);this.scene.add(o)}o.visible=!l.timer;o.rotation.y=game.time;o.position.copy(l.p);o.position.y+=.8+.11*Math.sin(game.time*2)}
   }
-  dispose(){for(const m of [...this.models.values(),...this.drops.values()])disposeModel(m)}
+  dispose(){for(const m of [...this.models.values(),...this.drops.values(),...this.cars.values()])disposeModel(m)}
 }

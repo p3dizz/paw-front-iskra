@@ -16,6 +16,11 @@ export function botInput(g,a){
   const mind=a.ai??={scan:Math.random()*.27,path:[],nav:0,fireAt:0,cover:0,last:a.p.clone(),stuck:0}
   const level=g.opt.difficulty??1,t=g.time,eye=a.eyes(),i={actions:[],yaw:a.yaw,pitch:a.pitch,x:0,z:0}
   const infected=g.mode==='infection'&&a.team===1
+  if(!infected&&g.mode!=='infection'){
+    const car=g.nearby(a)
+    if(!a.ride&&car&&['tank','apc','jeep'].includes(car.type)&&a.id%3!==0&&t>(mind.exit||0))i.actions.push('KeyE')
+    if(a.ride&&mind.stuck>8){i.actions.push('KeyE');mind.exit=t+9}
+  }
   if((mind.scan-=dt)<=0){
     mind.scan=.13+Math.random()*.11
     const old=mind.target;mind.target=null;let best=[42,61,84][level]

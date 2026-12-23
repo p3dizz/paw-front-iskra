@@ -2,6 +2,7 @@ import {Vector3 as V,Ray,Sphere} from 'three'
 import {dt,Walker,Space,forward,vec,clamp} from './motion.js'
 import {Loadout,clip,weapons} from './weapons.js'
 import {botInput} from './ai.js'
+import {Vehicle} from './vehicles.js'
 
 export class Fighter extends Walker {
   constructor(space,id,spawn,team,name,weapon=2,style={}){
@@ -17,13 +18,16 @@ export class Game {
     this.data=data;this.opt=opt;this.space=new Space(data);this.time=0;this.seq=0;this.actors=[];this.events=[];this.cars=[];this.feed=[]
     this.loot=data.loot.map(p=>({p:vec(p),gun:clip(p.weapon),timer:0,base:true}))
     this.mode=opt.mode||'tdm';this.score=[0,0];this.seconds=600;this.limit=50;this.ended=false
+    this.cars=data.vehicles.map(p=>new Vehicle(this,p));this.space.step()
   }
   add(team,name,weapon,style,spawn){
     const sp=this.data.spawns[team],id=this.seq++
     const a=new Fighter(this.space,id,spawn||sp[Math.floor(id/2)%sp.length],team,name,weapon,style)
     this.actors.push(a);return a
   }
-  remove(a){a.dispose();this.actors.splice(this.actors.indexOf(a),1)}
+  remove(a){a.ride?.exit();a.dispose();this.actors.splice(this.actors.indexOf(a),1)}
+  impact(c,a,n){if(c.car)c.car.hurt(this,a,n)}
+  nearby(a){return this.nearest(a,this.cars,4.15)}
   bot(team){
     const id=this.seq,names=['Скок','Риф','Шип','Ампер','Капля','Гром','Мох','Лоск','Яр','Фокс','Кварц','Рокот','Блеск','Жук','Пик','Байт']
     const a=this.add(team,names[id%16],(id*5+2)%14,{body:id%4,helmet:1+id%3,mask:id%4,armor:1+id%3,pack:id%3,uniform:id%4})
@@ -36,6 +40,7 @@ export class Game {
     b.hp=Math.max(0,b.hp-Math.round(n));a.hit=1;b.hurt=1
     this.event('hit',a,{target:b.id,p:b.center()})
     if(b.hp===0){
+      b.ride?.exit()
       b.dead=3;b.deaths++;b.lastKiller=a.id;a.kills++;a.score+=100;this.score[a.team]++
       this.feed.unshift(`${a.name}  ›  ${b.name}`);this.feed.length=Math.min(5,this.feed.length);this.event('death',b)
     }
@@ -94,6 +99,7 @@ export class Game {
     if(this.ended)return
     this.time+=dt;this.seconds=Math.max(0,this.seconds-dt)
     for(const l of this.loot)l.timer=Math.max(0,l.timer-dt)
+    for(const car of this.cars)if(!car.driver)car.step(this)
     for(const a of this.actors){
       for(const k of ['hit','hurt','flash','noise','melee'])a[k]=Math.max(0,a[k]-dt*({hit:4,hurt:2,flash:9}[k]||1))
       if(a.dead){
@@ -101,6 +107,11 @@ export class Game {
         continue
       }
       const i=a.bot?botInput(this,a):inputs.get(a.id)||{}
+      if(i.actions?.includes('KeyE')){
+        if(a.ride){a.ride.exit();continue}
+        const c=this.nearby(a);if(c&&!this.nearest(a,this.loot,1.15))c.enter(a)
+      }
+      if(a.ride){a.ride.step(this,i);continue}
       a.bag.tick();this.actions(a,i);a.move(i);a.aim=!!i.aim
       if(a.jumped)this.event('jump',a)
       if(i.fire)this.fire(a,i)
