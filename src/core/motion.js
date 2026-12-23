@@ -49,11 +49,12 @@ export class Walker {
     const travel=target.clone().sub(a.pos)
     const contact=travel.lengthSq()>.00001 && this.space.sweep(a.pos,travel)
     if(contact)target.copy(a.pos).addScaledVector(travel,Math.max(0,contact.time_of_impact-.004))
-    if(!plant || (!hit&&!contact) || a.anchor?.distanceTo(target)>.95)a.anchor=null
-    if(plant && (hit||contact) && !a.anchor)a.anchor=target.clone()
+    if(!plant || (!hit&&!contact) || a.anchor?.distanceTo(target)>.95||a.anchor?.distanceTo(this.center())>params.reach+.22)a.anchor=null
+    const initial=plant&&(hit||contact)&&!a.anchor
+    if(initial)a.anchor=target.clone()
     const delta=a.offset.clone().sub(offset);a.offset.copy(offset)
     a.pos.copy(a.anchor||target);a.c.setTranslation(a.pos)
-    return a.anchor?delta:null
+    return a.anchor?(initial?new V():delta):null
   }
   move(i={}){
     const {p,v,space}=this, cfg=params

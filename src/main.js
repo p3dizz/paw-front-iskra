@@ -9,6 +9,7 @@ import {Display,resize,hudState,paintHud,quality} from './display.js'
 import {Input} from './input.js'
 import {createAudio} from './ui/audio.js'
 import {createUI} from './ui/index.js'
+import {XR} from './xr.js'
 
 const settings={quality:'auto',sens:1,fov:78,volume:.6,fps:0,vignette:true,snap:30,style:{body:1,uniform:0,helmet:1,mask:1,armor:1,pack:1,skin:0},weapon:2,xp:0,nick:'Хват'}
 try{Object.assign(settings,JSON.parse(localStorage.getItem('pawfront-v1')))}catch{}
@@ -98,16 +99,16 @@ function draw(alpha,elapsed){
   }
   r.render(display.scene,display.camera)
 }
-await initPhysics();menu()
+await initPhysics();menu();xr=new XR(r,settings,ui,{start,pause,resume,leave,state:()=>({g,a,display})})
 if(import.meta.env.DEV){
   if(frozen){manual=true;draw(1,dt)}
   window.paw={get player(){return a},get game(){return g},get display(){return display},ui,input,start,spawn,step(n){manual=true;while(n--){tick();if(n>0&&n%5===0)display.fx.update(dt*5)}draw(1,dt)},resume(){manual=false}}
   if(check||['?front','?cove'].includes(location.search))start({mode:'tdm',map:check?'arena':location.search.slice(1),bots:check?0:7,manual:true})
 }
-r.setAnimationLoop(t=>{
+r.setAnimationLoop((t,frame)=>{
   if(manual)return
   const elapsed=Math.min(.15,Math.max(0,(t-then)/1000));then=t;clock+=elapsed
-  if(xr?.active)xr.update(elapsed)
+  if(xr?.active)xr.update(elapsed,frame)
   if(g&&(ui.page==='game'||net)&&!finished){acc+=elapsed;while(acc>=dt){tick();acc-=dt}}
   if(settings.fps&&!xr?.active&&t-lastDraw<1000/settings.fps-.6)return
   draw(acc/dt,Math.min(.16,(t-lastDraw)/1000));lastDraw=t
