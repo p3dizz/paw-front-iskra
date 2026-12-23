@@ -1,5 +1,8 @@
 import * as T from 'three'
-import {initPhysics,Space,Walker,dt} from './core/motion.js'
+import {initPhysics,dt} from './core/motion.js'
+import {Game} from './core/game.js'
+import {Effects,ViewGun} from './fx.js'
+import {createAudio} from './ui/audio.js'
 import {arena,arenaView} from './arena.js'
 import {Input} from './input.js'
 const canvas=document.querySelector('#view'),renderer=new T.WebGLRenderer({canvas,antialias:true})
@@ -10,24 +13,25 @@ function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=i
 addEventListener('resize',resize);resize()
 const input=new Input(canvas,{sens:1})
 const data=arena();arenaView(scene,data)
-const hands=[-1,1].map(side=>{
-  const g=new T.Group();scene.add(g)
-  for(let k=0;k<6;k++){
-    const m=new T.Mesh(new T.DodecahedronGeometry(1,1),new T.MeshStandardMaterial({color:k===5?0x19b8ae:0xff7026}))
-    if(!k)m.scale.set(.145,.12,.16)
-    else if(k===5){m.scale.set(.095,.12,.22);m.position.z=.21}
-    else{m.scale.set(.05,.062,.098);m.position.set((k-2.5)*.07,.04,-.11)}g.add(m)
-  }return g
-})
+const audio=createAudio(),fx=new Effects(scene),view=new ViewGun(camera);scene.add(camera)
+addEventListener('pointerdown',audio.unlock)
+const ui=document.querySelector('#ui');ui.style='position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font:bold 24px Arial;text-shadow:0 1px 4px #112'
 await initPhysics()
-const space=new Space(data),player=new Walker(space,data.spawns[0][0])
-function tick(){player.move(input.read());space.step()}
+const game=new Game(data),player=game.add(0,'Хват')
+function tick(){
+  game.tick(new Map([[player.id,input.read()]]))
+  for(const e of game.events.splice(0)){
+    if(e.kind==='shot'){fx.shot(e,view.muzzle());if(!e.first)continue;view.recoil+=player.bag.spec.kick;input.pitch+=player.bag.spec.kick*.33}
+    audio.play(e.kind,e.index)
+  }
+}
 let acc=0,last=performance.now(),manual=false
 function draw(alpha){
   camera.position.lerpVectors(player.prev,player.p,alpha);camera.position.y+=1.48
-  camera.rotation.set(player.pitch,player.yaw,0,'YXZ')
-  hands.forEach((h,j)=>{h.position.copy(player.arms[j].pos);h.rotation.y=player.yaw})
+  camera.rotation.set(player.pitch+view.recoil*.19,player.yaw,view.recoil*.045,'YXZ')
+  view.update(player,dt,game.time,true);fx.update(dt);camera.fov=78-view.aim*27;camera.updateProjectionMatrix()
+  ui.innerHTML=`${player.hit?'×':'·'}<div style="position:absolute;bottom:30px;right:36px">${player.bag.spec.name} &nbsp; ${player.bag.gun.ammo} / ${player.bag.gun.reserve}</div>`
   renderer.render(scene,camera)
 }
 renderer.setAnimationLoop(t=>{if(manual)return;acc+=Math.min(.15,(t-last)/1000);last=t;while(acc>=dt){tick();acc-=dt}draw(acc/dt)})
-if(import.meta.env.DEV)window.paw={player,input,step(n){manual=true;while(n--)tick();draw(1)}}
+if(import.meta.env.DEV)window.paw={player,input,game,step(n){manual=true;while(n--)tick();draw(1)}}

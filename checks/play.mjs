@@ -18,5 +18,13 @@ try {
     const pos=await step(n);console.log('climb',x,pos);assert.ok(pos[1]>=h-.1)
     await page.keyboard.up('Space');await page.keyboard.up('w');await step(45)
   }
-  await shot('roof');assert.deepEqual(errors,[])
+  await shot('roof')
+  await page.evaluate(()=>{paw.player.reset({x:0,y:0,z:2});paw.input.yaw=0;paw.input.pitch=0})
+  await page.mouse.down();await step(9);await shot('fire');await page.mouse.up()
+  assert.ok(await page.evaluate(()=>paw.player.bag.gun.ammo<32))
+  await page.keyboard.press('r');await step(120)
+  assert.equal(await page.evaluate(()=>paw.player.bag.gun.ammo),32)
+  await page.keyboard.press('6');await step(15);await shot('rifle')
+  assert.equal(await page.evaluate(()=>paw.player.bag.id),10)
+  assert.deepEqual(errors,[])
 }finally{await browser.close()}
