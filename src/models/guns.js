@@ -38,12 +38,14 @@ export function createWeapon(id){
   if(id===3)cyl(root,ink,0,-.06,-.285,.027,.185,.027)
   root.userData.muzzle=group(root,0,.062,-l-.017);bake(mag);return bake(root)
 }
-export function createHand(side,team){
-  const root=group(),c=0xff792a
+export function createHand(side,team,fur=0xffc320){
+  const root=group(),c=0x294053
   egg(root,c,0,0,0,.112,.093,.125)
   for(let j=0;j<4;j++)egg(root,c,(j-1.5)*.052,.018,-.088,.034,.067,.083-Math.abs(j-1.5)*.01)
-  egg(root,0xff9c39,-side*.091,.042,-.012,.047,.068,.078)
+  egg(root,steel,-side*.091,.042,-.012,.047,.068,.078)
+  for(let j=-1;j<=1;j++)box(root,fur,j*.044,.086,-.025,.028,.016,.068)
   barrel(root,ink,0,0,.089,.101,.073);barrel(root,team?0xf45034:0x27c6dc,0,0,.09,.103,.023)
-  barrel(root,0x159f96,0,0,.212,.086,.2)
+  barrel(root,fur,0,0,.212,.086,.2)
+  barrel(root,0x763721,0,0,.198,.087,.027)
   return bake(root)
 }

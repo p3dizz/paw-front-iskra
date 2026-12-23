@@ -12,7 +12,7 @@ import {createUI} from './ui/index.js'
 import {XR} from './xr.js'
 import {Connection} from './network.js'
 
-const settings={quality:'auto',sens:1,fov:78,volume:.6,fps:0,vignette:true,snap:30,style:{body:1,uniform:0,helmet:1,mask:1,armor:1,pack:1,skin:0},weapon:2,xp:0,nick:'Хват'}
+const settings={quality:'auto',sens:1,fov:78,volume:.6,fps:0,vignette:true,snap:30,style:{body:1,uniform:0,helmet:1,mask:0,armor:1,pack:1,skin:0},weapon:2,xp:0,nick:'Искра'}
 try{Object.assign(settings,JSON.parse(localStorage.getItem('pawfront-v1')))}catch{}
 const canvas=document.querySelector('#view'),r=new T.WebGLRenderer({canvas,antialias:quality(settings)!=='low',powerPreference:'high-performance'})
 const audio=createAudio(),input=new Input(canvas,settings),check=import.meta.env.DEV&&location.search.includes('check')

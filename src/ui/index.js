@@ -11,7 +11,7 @@ const button=(id,text,cls='')=>`<button data-act="${id}" class="${cls}">${text}<
 const field=(name,id,content)=>`<label>${name}<select id="${id}">${content}</select></label>`
 const categories=['Пистолеты','Автоматы','Винтовки','Дробовики','Пулемёты','Снайперские','Энергетические']
 const time=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`
-const styleOptions={body:['Тип хвата','Лёгкий','Штурмовик','Тяжёлый','Разведчик'],uniform:['Форма','Морской','Лес','Ночной','Арктика'],helmet:['Каска','Нет','Дозор','Гранит','Оптика'],mask:['Маска','Нет','Фильтр','Шторм','Кость'],armor:['Броня','Нет','Вектор','Гарнизон','Крепость'],pack:['Рюкзак','Нет','Десант','Патруль','Сапёр'],skin:['Кожа','Лагуна','Мята','Лазурь','Нефрит']}
+const styleOptions={body:['Тип бойца','Лёгкий','Штурмовик','Тяжёлый','Разведчик'],uniform:['Форма','Морской','Лес','Ночной','Арктика'],helmet:['Каска','Нет','Дозор','Гранит','Оптика'],mask:['Маска','Нет','Фильтр','Шторм','Кость'],armor:['Броня','Нет','Вектор','Гарнизон','Крепость'],pack:['Рюкзак','Нет','Десант','Патруль','Сапёр'],skin:['Окрас','Искра','Янтарь','Песок','Иней']}
 export function createUI(root,api){
   const s=api.settings,$=id=>root.querySelector('#'+id)
   let page,back='home',vr=false,state={},mode='tdm',map='front',difficulty=1,bots=7,notice,tab=false
@@ -67,12 +67,12 @@ export function createUI(root,api){
     if($('panel'))panel.scrollTop=0
   }
   function selectGun(n){s.weapon=(n+14)%14;api.save();screen('armory')}
-  function table(){return `<table><thead><tr><th>Хват</th><th>К</th><th>С</th><th>Очки</th></tr></thead><tbody>${(state.stats||[]).map(a=>`<tr class="t${a.team}"><td>${esc(a.name)}</td><td>${a.kills}</td><td>${a.deaths}</td><td>${a.score}</td></tr>`).join('')}</tbody></table>`}
+  function table(){return `<table><thead><tr><th>Боец</th><th>К</th><th>С</th><th>Очки</th></tr></thead><tbody>${(state.stats||[]).map(a=>`<tr class="t${a.team}"><td>${esc(a.name)}</td><td>${a.kills}</td><td>${a.deaths}</td><td>${a.score}</td></tr>`).join('')}</tbody></table>`}
   function action(k){
     api.click?.()
     if(k==='start'){
       map=$('map').value
-      if(page==='multi'){s.nick=$('nick').value.trim()||'Хват';api.save();return api.connect({url:$('url').value,code:$('code').value.trim().toUpperCase(),mode,map})}
+      if(page==='multi'){s.nick=$('nick').value.trim()||'Искра';api.save();return api.connect({url:$('url').value,code:$('code').value.trim().toUpperCase(),mode,map})}
       difficulty=+$('difficulty').value;bots=Math.max(0,Math.min(15,Math.round(+$('bots').value)))
       return api.start({mode:page==='sandbox'?'sandbox':mode,map,difficulty,bots})
     }
