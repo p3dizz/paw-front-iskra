@@ -10,11 +10,11 @@ export class Actors {
       m.visible=!v.timer;m.position.lerpVectors(v.prev,v.p,alpha);m.rotation.y=v.yaw
       m.userData.drive({time:game.time,speed:v.speed,yaw:v.aim-v.yaw,pitch:v.pitch,fire:v.flash})
     }
-    for(const [a,m] of this.models)if(!game.actors.includes(a)||m.team!==a.team){disposeModel(m);this.models.delete(a)}
+    for(const [a,m] of this.models)if(!game.actors.includes(a)||m.team!==a.team||m.nick!==a.name){disposeModel(m);this.models.delete(a)}
     for(const a of game.actors){
       if(a===local)continue
       let m=this.models.get(a)
-      if(!m){m=createPaw(a.team,a.style);m.team=a.team;if(a.boss)m.scale.multiplyScalar(1.6);this.models.set(a,m);this.scene.add(m)}
+      if(!m){m=createPaw(a.team,a.style);m.team=a.team;m.nick=a.name;if(a.boss)m.scale.multiplyScalar(1.6);this.models.set(a,m);this.scene.add(m)}
       m.visible=!a.ride&&(!a.dead||a.dead>1.1);if(!m.visible)continue
       if(m.weapon!==a.bag.id){if(m.gun)disposeModel(m.gun);m.weapon=a.bag.id;m.gun=createWeapon(m.weapon);m.userData.socket.add(m.gun)}
       m.position.lerpVectors(a.prev,a.p,alpha);m.rotation.y=a.yaw

@@ -10,6 +10,7 @@ import {Input} from './input.js'
 import {createAudio} from './ui/audio.js'
 import {createUI} from './ui/index.js'
 import {XR} from './xr.js'
+import {Connection} from './network.js'
 
 const settings={quality:'auto',sens:1,fov:78,volume:.6,fps:0,vignette:true,snap:30,style:{body:1,uniform:0,helmet:1,mask:1,armor:1,pack:1,skin:0},weapon:2,xp:0,nick:'Хват'}
 try{Object.assign(settings,JSON.parse(localStorage.getItem('pawfront-v1')))}catch{}
@@ -59,6 +60,19 @@ function spawn(k,val){
   if(k==='bot'){if(g.actors.length>24)return ui.notify('Достигнут предел ботов');g.bot(val);ui.notify('Бот на базе')}
   if(k==='hour')g.hour=val
   if(k==='weather')g.weather=val
+}
+function connect(opt){
+  net?.close();ui.room({message:'Подключение…'})
+  try{
+    net=new Connection(opt,settings,{
+      welcome(m){
+        code=m.code;start(m.opt,true)
+        for(let i=1;i<8;i++)g.add(i%2,'Боец')
+        a=g.actors[m.id];input.yaw=a.yaw;ui.notify('Код комнаты: '+code);return g
+      },
+      end(message){if(g)leave();net=null;ui.room({message})}
+    })
+  }catch{net=null;ui.room({message:'Проверьте адрес WebSocket'})}
 }
 async function fullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{ui.notify('Полный экран недоступен')}}
 ui=createUI(document.querySelector('#ui'),{settings,weapons,vehicles,start,spawn,resume,leave,save,click(){audio.play('click')},fullscreen,exit(){if(document.fullscreenElement)document.exitFullscreen()},enterVR(){xr?.start()},connect:opt=>connect(opt)})
