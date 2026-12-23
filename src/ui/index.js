@@ -11,6 +11,7 @@ const button=(id,text,cls='')=>`<button data-act="${id}" class="${cls}">${text}<
 const field=(name,id,content)=>`<label>${name}<select id="${id}">${content}</select></label>`
 const categories=['Пистолеты','Автоматы','Винтовки','Дробовики','Пулемёты','Снайперские','Энергетические']
 const time=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`
+const defaultServer=()=>location.protocol==='https:'?'wss://paw-front-iskra-server.onrender.com':`ws://${location.hostname}:8080`
 const styleOptions={body:['Тип бойца','Лёгкий','Штурмовик','Тяжёлый','Разведчик'],uniform:['Форма','Морской','Лес','Ночной','Арктика'],helmet:['Каска','Нет','Дозор','Гранит','Оптика'],mask:['Маска','Нет','Фильтр','Шторм','Кость'],armor:['Броня','Нет','Вектор','Гарнизон','Крепость'],pack:['Рюкзак','Нет','Десант','Патруль','Сапёр'],skin:['Окрас','Искра','Янтарь','Песок','Иней']}
 export function createUI(root,api){
   const s=api.settings,$=id=>root.querySelector('#'+id)
@@ -37,7 +38,7 @@ export function createUI(root,api){
       if(multi&&!['tdm','ffa','ctf','infection','battle'].includes(mode))mode='tdm'
       panel.innerHTML=box(names[name],`<div class="config">${sandbox?'':field('Режим','mode',opt(Object.entries(modes).filter(([k])=>k!=='sandbox'&&(!multi||!['training','waves'].includes(k))).map(([k,v])=>[k,v[0]]),mode))}
       <p id="desc">${modes[sandbox?'sandbox':mode][1]}</p>${maps}
-      ${multi?`<label>Позывной<input id="nick" maxlength="16" value="${esc(s.nick)}"></label><label>Сервер<input id="url" value="${location.protocol==='https:'?'wss':'ws'}://${location.hostname}:8080"></label><label>Код комнаты<input id="code" maxlength="5" placeholder="Создать новую"></label><p id="status">До 8 игроков • свободные места займут боты</p>`:
+       ${multi?`<label>Позывной<input id="nick" maxlength="16" value="${esc(s.nick)}"></label><label>Сервер <small>(wss — защищённый WebSocket)</small><input id="url" value="${defaultServer()}"></label><label>Код комнаты<input id="code" maxlength="5" placeholder="Создать новую"></label><p id="status">До 8 игроков • свободные места займут боты</p>`:
         field('Сложность','difficulty',opt([[0,'Новичок'],[1,'Боец'],[2,'Ветеран']],difficulty))+`<label id="botField">Боты<input type="number" id="bots" min="0" max="15" value="${sandbox?0:bots}"></label>`}
       ${primary('start',multi?'Подключиться':'В бой')}</div>`)
       const switchMode=()=>{mode=$('mode')?.value||mode;if($('botField'))$('botField').hidden=['training','waves'].includes(mode)&&!sandbox;if(!sandbox)$('desc').textContent=modes[mode][1]}

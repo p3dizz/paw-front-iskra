@@ -1,5 +1,6 @@
 import {WebSocketServer} from 'ws'
-import {createServer} from 'node:https'
+import {createServer as createHttpServer} from 'node:http'
+import {createServer as createHttpsServer} from 'node:https'
 import {readFileSync} from 'node:fs'
 import {Room} from './room.js'
 import {hello} from '../src/core/protocol.js'
@@ -7,11 +8,21 @@ import {initPhysics} from '../src/core/motion.js'
 
 await initPhysics()
 const port=Number(process.env.PORT||8080),cert=process.env.PAW_CERT,key=process.env.PAW_KEY
-const server=cert&&key?createServer({cert:readFileSync(cert),key:readFileSync(key)}):null
-const wss=new WebSocketServer({...(server?{server}:{port}),maxPayload:8192}),rooms=new Map()
-if(server)server.listen(port)
-console.log(`PAW FRONT ${server?'wss':'ws'} on :${port}`)
+const health=(req,res)=>{
+  if(req.method==='GET'&&(req.url==='/'||req.url==='/health')){
+    res.writeHead(200,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'})
+    res.end(JSON.stringify({ok:true,service:'paw-front-iskra',rooms:rooms?.size||0}))
+    return
+  }
+  res.writeHead(404,{'content-type':'text/plain; charset=utf-8'});res.end('Not found')
+}
+const server=cert&&key
+  ?createHttpsServer({cert:readFileSync(cert),key:readFileSync(key)},health)
+  :createHttpServer(health)
+const wss=new WebSocketServer({server,maxPayload:8192}),rooms=new Map()
+server.listen(port,'0.0.0.0',()=>console.log(`PAW FRONT ${cert&&key?'wss':'ws'} on :${port}`))
 wss.on('connection',ws=>{
+  ws.isAlive=true;ws.on('pong',()=>{ws.isAlive=true})
   let room
   const reject=message=>{ws.send(JSON.stringify({type:'error',message}));ws.close()}
   ws.on('error',err=>console.warn(err.message))
@@ -25,8 +36,15 @@ wss.on('connection',ws=>{
     if(!r.join(ws,user))return reject('Комната заполнена или матч завершён')
     room=r
   })
-  ws.on('close',()=>{if(room){room.leave(ws);if(!room.clients.size){room.dispose();rooms.delete(room.code)}}})
-})
+   ws.on('close',()=>{if(room){room.leave(ws);if(!room.clients.size){room.dispose();rooms.delete(room.code)}}})
+ })
+const heartbeat=setInterval(()=>{
+  for(const ws of wss.clients){
+    if(ws.isAlive===false){ws.terminate();continue}
+    ws.isAlive=false;ws.ping()
+  }
+},30000)
+heartbeat.unref()
 let last=performance.now(),acc=0
 setInterval(()=>{
   const now=performance.now();acc+=Math.min(now-last,200);last=now
